@@ -1,0 +1,46 @@
+﻿# =============================================================================
+# WeChat Auto AI Reply Agent — Python 依赖清单
+# =============================================================================
+# 安装: pip install -r requirements.txt
+# 建议使用 Python 3.10+
+
+# === 核心桥接与自动化 ===
+wxauto>=4.0.0
+pynput>=1.7.6
+beziers>=0.5.0
+pyperclip>=1.8.2
+pyautogui>=0.9.54
+pillow>=10.0.0
+opencv-python>=4.8.0
+comtypes>=1.2.0
+uiautomation>=2.0.17
+
+# === MCP 协议 ===
+mcp>=1.0.0
+
+# === AI / LLM ===
+openai>=1.6.0
+
+# === Web Dashboard ===
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+websockets>=12.0
+python-multipart>=0.0.6
+
+# === 数据库 ===
+sqlalchemy>=2.0.23
+
+# === 配置与工具 ===
+pyyaml>=6.0.1
+python-dotenv>=1.0.0
+
+# === OCR 兜底 (可选) ===
+# pip install paddlepaddle paddleocr
+# paddlepaddle>=2.6.0
+# paddleocr>=2.7.0
+
+# === 系统托盘通知 (可选) ===
+plyer>=2.1.0
+
+# === 进程伪装 (可选) ===
+psutil>=5.9.0

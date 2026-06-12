@@ -1,0 +1,30 @@
+# --- Sensitive / Private ---
+config.yaml
+*.log
+*.log.*
+_live_log.txt
+_run_log.txt
+full_log.txt
+
+# --- Data (database, chat history, etc.) ---
+data/
+
+# --- Python ---
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.spec
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+
+# --- Output artifacts ---
+*.exe

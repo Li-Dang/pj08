@@ -1,0 +1,204 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>微信AI回复Agent - Dashboard</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部导航条 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="logo">WeChat AI Agent</h1>
+        <span class="status-dot" :class="{ online: wsConnected }"></span>
+        <span class="status-text">{{ wsConnected ? '已连接' : '未连接' }}</span>
+      </div>
+      <div class="topbar-right">
+        <span class="badge pending-badge" v-if="pendingCount > 0">
+          待确认: {{ pendingCount }}
+        </span>
+        <span class="badge mode-badge">{{ policyModeText }}</span>
+        <button class="btn-icon" title="刷新" @click="refreshMessages">↻</button>
+      </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <div class="main-layout">
+      <!-- 左侧: 联系人/消息列表 -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <div class="search-box">
+            <input
+              type="text"
+              v-model="filterText"
+              placeholder="搜索联系人..."
+              @input="filterMessages"
+            >
+          </div>
+        </div>
+        <div class="sidebar-list" ref="sidebarList">
+          <!-- 按联系人分组 -->
+          <div
+            v-for="group in groupedMessages"
+            :key="group.contact_name"
+            class="contact-group"
+          >
+            <div
+              class="contact-item"
+              :class="{ active: selectedContact === group.contact_name }"
+              @click="selectContact(group.contact_name)"
+            >
+              <div class="contact-avatar">
+                {{ group.contact_name.charAt(0) }}
+              </div>
+              <div class="contact-info">
+                <div class="contact-name">{{ group.contact_name }}</div>
+                <div class="contact-preview">{{ group.last_message }}</div>
+              </div>
+              <div class="contact-badge">{{ group.count }}</div>
+            </div>
+          </div>
+          <div v-if="groupedMessages.length === 0" class="empty-state">
+            暂无待确认消息
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右侧: 消息详情 -->
+      <main class="content">
+        <template v-if="selectedContact">
+          <div class="content-header">
+            <h2>{{ selectedContact }}</h2>
+            <div class="content-actions">
+              <button class="btn btn-secondary" @click="batchApproveAll">
+                全部发送
+              </button>
+              <button class="btn btn-secondary" @click="batchRejectAll">
+                全部拒绝
+              </button>
+            </div>
+          </div>
+
+          <!-- 消息卡片列表 -->
+          <div class="message-list" ref="messageList">
+            <div
+              v-for="msg in selectedMessages"
+              :key="msg.id"
+              class="message-card"
+              :class="{ 'status-sent': msg.status === 'sent', 'status-rejected': msg.status === 'rejected' }"
+            >
+              <!-- 收到的消息 -->
+              <div class="msg-received">
+                <div class="msg-label">收到</div>
+                <div class="msg-bubble received-bubble">
+                  {{ msg.message_content }}
+                </div>
+              </div>
+
+              <!-- AI 拟回复 -->
+              <div class="msg-reply">
+                <div class="msg-label">AI 拟回复</div>
+                <div class="msg-bubble reply-bubble" v-if="!msg.editing">
+                  {{ msg.reply_content }}
+                </div>
+                <textarea
+                  v-else
+                  v-model="msg.editText"
+                  class="edit-textarea"
+                  rows="3"
+                ></textarea>
+              </div>
+
+              <!-- 操作按钮 -->
+              <div class="msg-actions" v-if="msg.status === 'pending'">
+                <button
+                  v-if="!msg.editing"
+                  class="btn btn-primary"
+                  @click="approve(msg)"
+                >
+                  直接发送
+                </button>
+                <button
+                  v-if="!msg.editing"
+                  class="btn btn-outline"
+                  @click="startEdit(msg)"
+                >
+                  编辑
+                </button>
+                <button
+                  v-if="msg.editing"
+                  class="btn btn-primary"
+                  @click="confirmEdit(msg)"
+                >
+                  确认发送
+                </button>
+                <button
+                  v-if="msg.editing"
+                  class="btn btn-outline"
+                  @click="cancelEdit(msg)"
+                >
+                  取消
+                </button>
+                <button
+                  class="btn btn-danger"
+                  @click="reject(msg)"
+                >
+                  拒绝
+                </button>
+                <button
+                  class="btn btn-secondary"
+                  @click="regenerate(msg)"
+                >
+                  重新生成
+                </button>
+              </div>
+
+              <!-- 状态标签 -->
+              <div class="msg-status" v-if="msg.status !== 'pending'">
+                <span class="status-chip" :class="msg.status">
+                  {{ statusText(msg.status) }}
+                </span>
+              </div>
+            </div>
+
+            <div v-if="selectedMessages.length === 0" class="empty-state">
+              该联系人暂无待确认消息
+            </div>
+          </div>
+        </template>
+
+        <!-- 未选择联系人的默认视图 -->
+        <template v-else>
+          <div class="welcome">
+            <div class="welcome-icon">💬</div>
+            <h2>微信AI回复Agent</h2>
+            <p>选择左侧联系人查看待确认消息</p>
+            <div class="welcome-stats">
+              <div class="stat-card">
+                <div class="stat-number">{{ pendingCount }}</div>
+                <div class="stat-label">待确认消息</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-number">{{ contactsCount }}</div>
+                <div class="stat-label">活跃联系人</div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </main>
+    </div>
+
+    <!-- Toast 通知 -->
+    <transition-group name="toast" tag="div" class="toast-container">
+      <div v-for="toast in toasts" :key="toast.id" class="toast" :class="toast.type">
+        {{ toast.message }}
+      </div>
+    </transition-group>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

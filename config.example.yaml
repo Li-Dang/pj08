@@ -1,0 +1,167 @@
+# =============================================================================
+# WeChat Auto AI Reply Agent �?全局配置文件
+# =============================================================================
+# 修改本文件后，可运行: python main.py --check-config 验证语法
+
+agent:
+  name: "WeChat Auto AI Reply Agent"
+  version: "1.0.0"
+
+# ---------------------------------------------------------------------------
+# 桥接模式  (wm_conhost / wm_win32 / headless)
+#   wm_conhost : 标准 Windows 控制�? 保留鼠标键盘操作能力 (推荐)
+#   headless   : 无界面模�? 完全依赖 OCR 兜底 (仅特殊场�?
+# ---------------------------------------------------------------------------
+bridge_mode: "wm_conhost"
+
+# ---------------------------------------------------------------------------
+# 回复策略  (all_confirm / all_auto / selective)
+#   all_confirm : 所有消息必须人工确认后再发�?
+#   all_auto    : AI 自行决定发�? 不等待人工审�?
+#   selective   : 仅对 contacts 中列出的联系人自动回�?
+#                  其余�?default_action
+# ---------------------------------------------------------------------------
+reply_policy: "selective"
+
+# 默认动作 (�?selective 模式下未命中规则时生�?
+default_action: "confirm"   # confirm / auto / ignore
+
+# ---------------------------------------------------------------------------
+# 联系人规�?(仅在 reply_policy = selective 时生�?
+# match 字段支持:
+#   - 精确匹配: "\u5f20\u4e09"
+#   - 正则匹配: "\u5de5\u4f5c\u7fa4.*"
+#   - 关键�?   "\u5ba2\u6237"
+# ---------------------------------------------------------------------------
+contacts:
+  - remark: "\u5f20\u4e09"
+    match: "\u5f20\u4e09"
+    action: "auto"
+    confirm: false
+    notes: "\u5bc6\u53cb \u2014 \u5168\u81ea\u52a8"
+  - remark: "\u5de5\u4f5c\u7fa4-\u4ea7\u54c1"
+    match: "\u4ea7\u54c1.*\u7fa4"
+    action: "auto"
+    confirm: true
+    notes: "\u7fa4\u804a\u81ea\u52a8\u751f\u6210\u56de\u590d, \u4f46\u9700\u4eba\u5de5\u786e\u8ba4"
+  - remark: "\u8001\u677f"
+    match: "\u674e\u603b"
+    action: "confirm"
+    confirm: true
+    notes: "\u8001\u677f\u6d88\u606f\u5fc5\u987b\u786e\u8ba4"
+
+# ---------------------------------------------------------------------------
+# 拟人化参�?
+# ---------------------------------------------------------------------------
+humanizer:
+  bezier_mouse: true
+  mouse_speed: 1.0
+  typing_effect: false
+  typing_interval: [50, 180]
+  typo_probability: 0.03
+  think_delay: [2.0, 8.0]
+  pre_send_jitter: [0.3, 1.5]
+
+# ---------------------------------------------------------------------------
+# 多模态感知参�?
+# ---------------------------------------------------------------------------
+perception:
+  mode: "pure_cv"
+  cv_poll_interval: 0.5
+  cv_diff_threshold: 0.02
+  uia_enabled: false
+  ocr_fallback: true
+  ocr_interval: 3.0
+  chat_crop: [0.0, 0.08, 0.0, 0.12]
+  dedup_window: 5.0
+  wechat_window_names:
+    - "\u5fae\u4fe1"
+    - "WeChat"
+    - "\u5fae\u4fe1(4"
+  input_box_region: [0.45, 0.88, 0.95, 0.95]
+  chat_list_region: [0.02, 0.12, 0.28, 0.85]
+
+# ---------------------------------------------------------------------------
+# 进程伪装
+# ---------------------------------------------------------------------------
+process_disguise:
+  enabled: true
+  disguise_name: "accessibility_helper"
+
+# ---------------------------------------------------------------------------
+# MCP \u670d\u52a1\u5668 (\u6682\u65f6\u7981\u7528)
+# ---------------------------------------------------------------------------
+mcp:
+  transport: "stdio"
+  host: "127.0.0.1"
+  port: 5001
+
+# ---------------------------------------------------------------------------
+# DeepSeek LLM
+# ---------------------------------------------------------------------------
+llm:
+  provider: "deepseek"
+  api_base: "https://api.deepseek.com/v1"
+  api_key: "sk-your-deepseek-api-key-here"
+  model: "deepseek-chat"
+  max_tokens: 1024
+  temperature: 0.8
+  timeout: 30
+  max_retries: 2
+  fallback:
+    enabled: false
+    provider: "zhipu"
+    api_base: "https://open.bigmodel.cn/api/paas/v4"
+    api_key: ""
+    model: "glm-4-flash"
+
+# ---------------------------------------------------------------------------
+# 上下文记�?
+# ---------------------------------------------------------------------------
+context:
+  max_turns: 8
+  max_tokens: 4096
+
+# ---------------------------------------------------------------------------
+# 安全与敏感词
+# ---------------------------------------------------------------------------
+safety:
+  blacklist_keywords:
+    - "\u8f6c\u8d26"
+    - "\u5bc6\u7801"
+    - "\u9a8c\u8bc1\u7801"
+    - "\u8eab\u4efd\u8bc1"
+    - "\u94f6\u884c\u5361"
+    - "\u4ed8\u6b3e"
+    - "\u8d37\u6b3e"
+  reject_keywords:
+    - "V\u621150"
+    - "\u626b\u7801"
+  rate_limit_per_minute: 20
+
+# ---------------------------------------------------------------------------
+# Web Dashboard
+# ---------------------------------------------------------------------------
+dashboard:
+  host: "127.0.0.1"
+  port: 8080
+  auth_enabled: false
+  username: "admin"
+  password: "admin123"
+  tray_notify: true
+
+# ---------------------------------------------------------------------------
+# 数据�?
+# ---------------------------------------------------------------------------
+database:
+  path: "data/agent.db"
+  log_retention_days: 30
+
+# ---------------------------------------------------------------------------
+# 异常自愈
+# ---------------------------------------------------------------------------
+self_healing:
+  wechat_watchdog_interval: 10
+  max_lost_count: 5
+  auto_restart_wechat: false
+  wechat_exe_path: "C:\\Program Files (x86)\\Tencent\\WeChat\\WeChat.exe"
