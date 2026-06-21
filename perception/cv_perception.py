@@ -1162,8 +1162,12 @@ class CVPerception:
             self._last_frame_hash = None
             return []
 
-        # 5. 识别当前聊天对象 (标题栏 OCR)
-        contact_name = self._get_contact_name()
+        # 5. 识别当前聊天对象
+        # 侧边栏已识别联系人 → 直接使用, 不再依赖标题栏 OCR
+        if self._target_contact:
+            contact_name = self._target_contact
+        else:
+            contact_name = self._get_contact_name()
 
         # 5.5 联系人切换检测: 把当前可见消息作为基线, 不当作新消息
         if contact_name and contact_name != self._last_contact_name:
