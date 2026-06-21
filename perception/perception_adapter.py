@@ -97,12 +97,13 @@ class PerceptionAdapter:
             )
             self._cv_perception.start()
 
-        # 消息分发线程
-        threading.Thread(
-            target=self._dispatch_loop,
-            name="perception-dispatcher",
-            daemon=True,
-        ).start()
+        # 消息分发线程 — 仅在注册了 handler 时启动, 否则会与 get_new_messages() 抢消息
+        if self._handlers:
+            threading.Thread(
+                target=self._dispatch_loop,
+                name="perception-dispatcher",
+                daemon=True,
+            ).start()
 
         # CV 轮询主循环
         threading.Thread(

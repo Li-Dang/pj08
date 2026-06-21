@@ -1021,53 +1021,78 @@ class CVPerception:
 
     def _click_sidebar_row(self, row_y: int, row_h: int) -> None:
         """
-        贝塞尔移动鼠标并点击侧边栏某一行, 以打开该联系人的对话框。
+        移动鼠标并点击侧边栏某一行, 以打开该联系人的对话框。
+        使用 win32api 底层鼠标事件, 确保可靠投递到前台窗口。
         """
         rect = self.find_wechat_window()
         if not rect:
+            log.warning("点击侧边栏失败: 未找到微信窗口")
             return
 
-        win_left, win_top, win_right, _ = rect
+        win_left, win_top, win_right, win_bottom = rect
         win_width = win_right - win_left
+        win_height = win_bottom - win_top
 
         from config.settings import settings
         region = settings.perception.get("chat_list_region", [0.02, 0.12, 0.28, 0.85])
 
-        # 确保微信在前台, 否则点击可能无效
+        # 确保微信在前台, 否则点击会落到其他窗口
         self._prepare_capture()
+        time.sleep(0.2)
 
-        # 点击位置: 侧边栏行中心 (联系人名称区域)
+        # 验证前台窗口
+        try:
+            import win32gui
+            fg_hwnd = win32gui.GetForegroundWindow()
+            fg_title = win32gui.GetWindowText(fg_hwnd)
+            log.info(f"前台窗口: '{fg_title}' (hwnd={fg_hwnd}, 微信hwnd={self._wechat_hwnd})")
+            if fg_hwnd != self._wechat_hwnd:
+                log.warning(f"微信可能不在前台! 点击可能无效")
+        except Exception:
+            pass
+
+        # 计算点击坐标
         sidebar_left = win_left + int(win_width * region[0])
-        sidebar_right = win_left + int(win_width * region[2])
-        win_height = rect[3] - rect[1]
         sidebar_top = win_top + int(win_height * region[1])
 
-        # X: 联系人名称水平居中 (头像右侧到消息预览左侧之间)
-        click_x = sidebar_left + (sidebar_right - sidebar_left) // 2
-        # Y: 行垂直居中
-        click_y = sidebar_top + row_y + row_h // 2
+        # X: 侧边栏区域左起约 25% 处, 落在联系人名称区域 (避免点到消息预览)
+        sidebar_region_w = int(win_width * (region[2] - region[0]))
+        click_x = sidebar_left + max(8, sidebar_region_w // 4) - 20
 
-        log.info(f"点击侧边栏: ({click_x}, {click_y}) 行高={row_h}")
+        # Y: 对齐 OCR 识别到的联系人名称垂直中心 (而非行中心, 避免点到下一行)
+        name_h = int(row_h * 0.45)
+        name_shift = int(name_h * 0.25)
+        name_center_y = row_y + name_shift + name_h // 2 - 30
+        click_y = sidebar_top + name_center_y
 
-        # click_at 内部已包含 bezier_move, 直接调用即可
-        if HAS_BEZIER:
-            try:
-                click_at(click_x, click_y)
-                return
-            except Exception as e:
-                log.debug(f"贝塞尔点击失败 ({e}), 降级为线性")
+        log.info(
+            f"点击侧边栏: ({click_x}, {click_y}) "
+            f"row_y={row_y} name_center_off={name_center_y - row_y} row_h={row_h}"
+        )
 
-        # 降级: win32api 线性移动
+        # win32api 底层点击 (比 pynput 更可靠, 不依赖第三方库)
         try:
             import win32api
             import win32con
-            win32api.SetCursorPos((click_x, click_y))
-            time.sleep(0.03)
+            # 贝塞尔移动鼠标到目标位置
+            if HAS_BEZIER:
+                try:
+                    bezier_move(click_x, click_y, duration=0.3)
+                except Exception:
+                    win32api.SetCursorPos((click_x, click_y))
+                    time.sleep(0.03)
+            else:
+                win32api.SetCursorPos((click_x, click_y))
+                time.sleep(0.03)
+
+            time.sleep(0.05)
             win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
-            time.sleep(0.03)
+            time.sleep(0.06)
             win32api.mouse_event(win32con.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+            time.sleep(0.05)
+            log.info("侧边栏点击完成")
         except Exception as e:
-            log.error(f"线性点击失败: {e}")
+            log.error(f"侧边栏点击失败: {e}")
 
     def _is_configured_contact(self, name: str) -> bool:
         """检查联系人名称是否匹配 config 中配置的规则"""
