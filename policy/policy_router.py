@@ -34,18 +34,28 @@ class PolicyRouter:
         # 预编译正则规则
         self._compiled_rules: List[Dict[str, Any]] = []
         for c in self._contacts:
+            raw_match = c.get("match", "")
+            # 支持 match 为字符串或字符串列表 (多个备选写法, 应对 OCR 误差)
+            if isinstance(raw_match, list):
+                alternatives = [m.strip() for m in raw_match if m.strip()]
+                primary = alternatives[0] if alternatives else ""
+            else:
+                primary = str(raw_match).strip()
+                alternatives = [primary] if primary else []
+
             rule = {
-                "match": c.get("match", ""),
+                "match": primary,
+                "alternatives": alternatives,
                 "action": c.get("action", "auto"),
                 "confirm": c.get("confirm", False),
                 "notes": c.get("notes", ""),
-                "is_regex": self._is_regex_pattern(c.get("match", "")),
+                "is_regex": self._is_regex_pattern(primary),
             }
             if rule["is_regex"]:
                 try:
-                    rule["compiled"] = re.compile(rule["match"])
+                    rule["compiled"] = re.compile(primary)
                 except re.error:
-                    log.warning(f"无效正则: {rule['match']}")
+                    log.warning(f"无效正则: {primary}")
                     rule["compiled"] = None
             self._compiled_rules.append(rule)
 
@@ -109,20 +119,29 @@ class PolicyRouter:
     def _match_contact(self, contact_name: str, rule: Dict[str, Any]) -> bool:
         """
         检查联系人是否匹配某条规则。
-        支持精确匹配、正则匹配和子串匹配。
+        支持精确匹配、正则匹配、子串匹配、多备选、模糊匹配。
         """
-        pattern = rule["match"]
-
-        # 空规则不匹配
-        if not pattern:
-            return False
-
         # 正则匹配
         if rule["is_regex"] and rule.get("compiled"):
             return bool(rule["compiled"].search(contact_name))
 
-        # 精确/子串匹配
-        return pattern in contact_name
+        # 遍历所有备选写法 (精确/子串匹配)
+        for alt in rule.get("alternatives", [rule["match"]]):
+            if not alt:
+                continue
+            if alt in contact_name:
+                return True
+
+        # 模糊匹配: 长度相同且仅差 1 个字符 (OCR 形近字容错)
+        for alt in rule.get("alternatives", [rule["match"]]):
+            if not alt or len(alt) != len(contact_name):
+                continue
+            diffs = sum(1 for a, b in zip(alt, contact_name) if a != b)
+            if diffs == 1:
+                log.info(f"模糊匹配命中: OCR='{contact_name}' ≈ 规则='{alt}'")
+                return True
+
+        return False
 
     @staticmethod
     def _is_regex_pattern(pattern: str) -> bool:

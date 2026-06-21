@@ -4,6 +4,7 @@ FastAPI 后端 API (Task 4.3)
 提供待确认消息列表、操作处理及 WebSocket 实时推送。
 """
 
+import asyncio
 import json
 import time
 from typing import Dict, List, Optional
@@ -136,9 +137,12 @@ def create_app() -> FastAPI:
         try:
             if req.action == "approve":
                 _state_machine.approve(req.msg_id)
-                # 触发发送
+                # 触发发送 (在线程池中执行, 不阻塞事件循环)
                 reply_text = msg["reply_content"]
-                success = _state_machine.send_approved(
+                loop = asyncio.get_event_loop()
+                success = await loop.run_in_executor(
+                    None,
+                    _state_machine.send_approved,
                     req.msg_id,
                     msg["contact_name"],
                     reply_text,
@@ -152,7 +156,10 @@ def create_app() -> FastAPI:
                 if not req.edited_text:
                     raise HTTPException(status_code=400, detail="缺少编辑文本")
                 _state_machine.edit_and_approve(req.msg_id, req.edited_text)
-                success = _state_machine.send_approved(
+                loop = asyncio.get_event_loop()
+                success = await loop.run_in_executor(
+                    None,
+                    _state_machine.send_approved,
                     req.msg_id,
                     msg["contact_name"],
                     req.edited_text,

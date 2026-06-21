@@ -175,24 +175,27 @@ createApp({
         // 刷新列表
         await fetchPendingMessages();
       } catch (e) {
-        addToast("网络错误", "error");
+        console.error("doAction error:", e);
+        addToast("错误: " + (e.message || String(e)), "error");
       }
     }
 
-    function batchApproveAll() {
+    async function batchApproveAll() {
       if (!selectedContact.value) return;
       const msgs = selectedMessages.value.filter(m => m.status === "pending");
-      msgs.forEach(async (msg) => {
+      for (const msg of msgs) {
         await doAction(msg.id, "approve");
-      });
+      }
+      addToast("批量发送完成", "success");
     }
 
-    function batchRejectAll() {
+    async function batchRejectAll() {
       if (!selectedContact.value) return;
       const msgs = selectedMessages.value.filter(m => m.status === "pending");
-      msgs.forEach(async (msg) => {
+      for (const msg of msgs) {
         await doAction(msg.id, "reject");
-      });
+      }
+      addToast("批量拒绝完成", "success");
     }
 
     function statusText(status) {

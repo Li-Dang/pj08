@@ -43,9 +43,13 @@ class StateMachine:
     def __init__(self):
         db.initialize()
         self._send_engine = None
+        self._perception_adapter = None
 
     def set_send_engine(self, engine):
         self._send_engine = engine
+
+    def set_perception(self, adapter):
+        self._perception_adapter = adapter
 
     # ---- 创建 ----
 
@@ -129,8 +133,15 @@ class StateMachine:
         """发送已批准/编辑过的消息"""
         self._transition(msg_id, MessageStatus.SENDING)
 
+        # 获取输入框坐标
+        input_pos = None
+        if self._perception_adapter:
+            input_pos = self._perception_adapter.get_input_box_position()
+
         if self._send_engine:
-            success = self._send_engine.send_message(reply_text)
+            success = self._send_engine.send_message(
+                reply_text, input_box_position=input_pos
+            )
         else:
             success = False
 

@@ -42,11 +42,17 @@ class AgentLoop:
 
         # 速率限制
         self._send_timestamps: list = []  # 最近发送时间戳
-        self._rate_limit = 20  # 每分钟最多发送数 (从 config 读取)
+        from config.settings import settings
+        self._rate_limit = settings.safety.get("rate_limit_per_minute", 20)
+
+        # 联系人切换追踪 (用于清理旧上下文)
+        self._last_processed_contact: str = ""
 
     def set_perception(self, adapter):
-        """注入感知适配器"""
+        """注入感知适配器 (同时注入到状态机, 供 Dashboard 审批发送使用)"""
         self._perception_adapter = adapter
+        if self._state_machine:
+            self._state_machine.set_perception(adapter)
 
     def set_send_engine(self, engine):
         """注入发送引擎"""
@@ -99,6 +105,17 @@ class AgentLoop:
 
         if not content or not content.strip():
             return
+
+        # 标题栏未识别到联系人名: 说明微信在会话列表页, 不是具体聊天, 跳过
+        if contact_name in ("未知联系人", "未知", ""):
+            return
+
+        # 联系人切换: 清理新联系人的旧上下文, 避免 LLM 看到不相关历史
+        if contact_name != self._last_processed_contact:
+            if self._last_processed_contact:
+                log.info(f"联系人切换: {self._last_processed_contact} → {contact_name}, 清理上下文")
+            self._ctx_mgr.clear(contact_name)
+            self._last_processed_contact = contact_name
 
         log.info(f"[消息] {contact_name}: {content[:60]}... (来源:{source})")
 
@@ -185,8 +202,15 @@ class AgentLoop:
             )
             return
 
+        # 获取输入框坐标
+        input_pos = None
+        if self._perception_adapter:
+            input_pos = self._perception_adapter.get_input_box_position()
+
         if self._send_engine:
-            success = self._send_engine.send_message(reply)
+            success = self._send_engine.send_message(
+                reply, input_box_position=input_pos
+            )
         else:
             success = False
             log.warning("发送引擎未就绪")

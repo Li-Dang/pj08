@@ -75,18 +75,27 @@ def start_mcp_server():
 
 
 def start_agent_core():
-    """启动 Agent 核心 (MCP Host + LLM Client)"""
+    """启动 Agent 核心 (MCP Host + LLM Client + Send Engine)"""
     from agent.mcp_host import MCPHost
     from agent.llm_client import LLMClient
     from agent.context_manager import ContextManager
     from policy.policy_router import PolicyRouter
     from policy.state_machine import StateMachine
+    from humanizer.send_engine import create_send_engine
+    from dashboard.api import set_state_machine
 
     mcp_host = MCPHost()
     llm_client = LLMClient()
     ctx_mgr = ContextManager()
     policy_router = PolicyRouter()
     state_machine = StateMachine()
+
+    # 创建拟人化发送引擎
+    send_engine = create_send_engine(settings.humanizer)
+    state_machine.set_send_engine(send_engine)
+
+    # 将 state_machine 注入 Dashboard API, 使审批操作可以触发发送
+    set_state_machine(state_machine)
 
     # 启动消息处理循环
     from agent.agent_loop import AgentLoop
@@ -97,12 +106,14 @@ def start_agent_core():
         policy_router=policy_router,
         state_machine=state_machine,
     )
+    loop.set_send_engine(send_engine)
+
     threading.Thread(
         target=loop.run,
         name="agent-loop",
         daemon=True,
     ).start()
-    log.info("Agent 核心已启动")
+    log.info("Agent 核心已启动 (含发送引擎)")
     return loop
 
 
